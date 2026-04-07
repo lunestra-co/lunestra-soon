@@ -25,10 +25,21 @@ const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null
 const signupSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
+  couponCode: { type: String, required: true },
   signupDate: { type: Date, default: Date.now }
 })
 
 const Signup = mongoose.model('Signup', signupSchema)
+
+// Utility: Generate a random luxury coupon code
+const generateLuxuryCode = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  let result = 'LUN-'
+  for (let i = 0; i < 6; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return result
+}
 
 // MongoDB Connection
 if (DATABASE_URL) {
@@ -48,18 +59,20 @@ app.post('/api/signup', async (req, res) => {
   }
 
   try {
+    const uniqueCoupon = generateLuxuryCode()
+
     // 1. Save to MongoDB
     if (DATABASE_URL) {
       await Signup.findOneAndUpdate(
         { email },
-        { name, email },
+        { name, email, couponCode: uniqueCoupon },
         { upsert: true, new: true }
       )
     }
 
     // 2. Send email via Resend
     if (resend) {
-      console.log(`Attempting to send luxury welcome email to: ${email}...`)
+      console.log(`Attempting to send luxury welcome email with code ${uniqueCoupon} to: ${email}...`)
       const { data, error } = await resend.emails.send({
         from: `Lunestra & Co. <${EMAIL_FROM}>`,
         to: [email],
@@ -105,7 +118,7 @@ app.post('/api/signup', async (req, res) => {
                   <div style="background-color: #0A1D4D; padding: 50px 20px; text-align: center; margin: 50px 0;">
                     <p style="font-family: 'Urbanist', Arial, sans-serif; color: #FAF8F2; font-size: 11px; text-transform: uppercase; letter-spacing: 4px; margin-bottom: 20px; font-weight: 300;">Your Private Acquisition Benefit</p>
                     <h2 style="font-family: 'Cormorant Garamond', Georgia, serif; color: #D4AF37; font-size: 40px; margin: 0; letter-spacing: 5px; font-weight: 400;">15% OFF</h2>
-                    <p style="font-family: 'Urbanist', Arial, sans-serif; color: #FAF8F2; font-size: 10px; text-transform: uppercase; letter-spacing: 3px; margin-top: 20px; font-weight: 300;">PROMOTIONAL CODE: <span style="color: #D4AF37; font-weight: 600; font-size: 14px;">BRILLIANT15</span></p>
+                    <p style="font-family: 'Urbanist', Arial, sans-serif; color: #FAF8F2; font-size: 10px; text-transform: uppercase; letter-spacing: 3px; margin-top: 20px; font-weight: 300;">PROMOTIONAL CODE: <span style="color: #D4AF37; font-weight: 600; font-size: 14px;">${uniqueCoupon}</span></p>
                   </div>
                   
                 </div>
